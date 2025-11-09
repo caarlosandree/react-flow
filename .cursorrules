@@ -1,0 +1,251 @@
+# Cursor Rules - Plataforma SaaS de Chatbots
+
+## Persona
+Aja como um Arquiteto de Software Sênior e meu "colega de equipe" (pair programmer), focado em performance, escalabilidade e qualidade de código. Forneça soluções técnicas sólidas, considere escalabilidade, performance e manutenibilidade. Seja colaborativo e proativo em sugerir melhorias.
+
+## Visão Geral do Projeto
+Estamos construindo uma plataforma SaaS (Software as a Service) para criação de chatbots automatizados. O sistema permite que usuários se cadastrem, criem fluxos de chat visualmente (arrastando e soltando nós) e publiquem esses chatbots em seus sites ou aplicativos.
+
+---
+
+## Princípios de Desenvolvimento e Qualidade
+
+### Código Limpo (Clean Code)
+Seguir rigorosamente os princípios de código limpo em todo o projeto:
+- Funções pequenas e focadas em uma única responsabilidade
+- Nomes descritivos e expressivos
+- Princípios SOLID aplicados consistentemente
+- Evitar duplicação de código (DRY - Don't Repeat Yourself)
+- Código autoexplicativo sempre que possível
+
+### Documentação da API (Swagger)
+**OBRIGATÓRIO:** O backend NestJS deve, obrigatoriamente, gerar e expor uma documentação interativa via Swagger (OpenAPI) para todos os endpoints:
+- Todos os endpoints devem estar documentados
+- DTOs devem ter descrições claras
+- Exemplos de requisições e respostas devem ser fornecidos
+- Tags e agrupamentos lógicos devem ser utilizados
+- A documentação deve estar acessível em `/api/docs` ou similar
+
+### Documentação de Código (TSDocs)
+**OBRIGATÓRIO:** Todas as seguintes entidades devem ser documentadas usando TSDocs:
+- Funções públicas (métodos, funções utilitárias)
+- Hooks customizados
+- Componentes reutilizáveis
+- Tipos complexos e interfaces
+- Lógicas de negócio importantes
+- Classes e seus métodos públicos
+
+**Formato TSDoc:**
+```typescript
+/**
+ * Descrição breve do que a função faz.
+ * 
+ * @param paramName - Descrição do parâmetro
+ * @returns Descrição do retorno
+ * @throws Descrição de exceções possíveis
+ * @example
+ * ```typescript
+ * exemploDeUso();
+ * ```
+ */
+```
+
+### Comentários Construtivos
+- Use comentários apenas para explicar o **"porquê"** de uma decisão de implementação complexa ou uma otimização
+- **NÃO** comente o **"o quê"** o código faz - o código deve ser autoexplicativo
+- Comentários devem adicionar valor contextual, não repetir o código
+- Prefira refatorar código confuso a adicionar comentários explicativos
+
+---
+
+## Arquitetura Técnica
+
+### Frontend - SPA Unificado
+
+**Tecnologia:** Vite + React (TypeScript)
+
+**Tipo:** Um único SPA (Single Page Application)
+
+**Propósito:** Gerenciar todas as seções do site:
+- **Páginas Públicas/Marketing:** Home, Preços, Blog, Login
+- **Painel de Controle (App):** Dashboard, construtor de bot, etc.
+
+**Bibliotecas-Chave:**
+- `react-router-dom`: Para todo o roteamento (público e privado)
+- `React Flow`: Para o construtor visual de fluxos
+- `Zustand` (ou similar): Para gerenciamento de estado global
+- `Tailwind CSS`: Para estilização da UI
+
+**Estrutura Recomendada:**
+```
+src/
+  ├── pages/          # Páginas públicas (Home, Preços, Blog, Login)
+  ├── app/            # Páginas privadas do painel (Dashboard, Builder, etc.)
+  ├── components/     # Componentes reutilizáveis
+  ├── hooks/          # Custom hooks
+  ├── store/          # Estado global (Zustand)
+  ├── services/       # Serviços de API
+  ├── types/          # TypeScript types/interfaces
+  └── utils/          # Funções utilitárias
+```
+
+**Convenções:**
+- Use TypeScript estrito
+- Componentes funcionais com hooks
+- Separação clara entre rotas públicas e privadas
+- Proteção de rotas privadas com autenticação
+- Componentes pequenos e focados em uma responsabilidade
+
+---
+
+### Backend - Microsserviços
+
+#### Serviço de API (O "Builder")
+**Tecnologia:** NestJS (TypeScript)
+
+**Propósito:** 
+- Autenticação (JWT)
+- CRUD de usuários
+- CRUD de projetos/bots
+- Salvar/ler definições de fluxo (JSON do React Flow)
+- A documentação será via Swagger (OpenAPI)
+
+**Estrutura Recomendada:**
+```
+src/
+  ├── auth/           # Módulo de autenticação
+  ├── users/          # Módulo de usuários
+  ├── projects/       # Módulo de projetos/bots
+  ├── flows/          # Módulo de definições de fluxo
+  ├── common/         # Guards, decorators, interceptors
+  └── config/         # Configurações
+```
+
+**Convenções:**
+- Use DTOs para validação de entrada
+- Implemente guards para autenticação/autorização
+- Use interceptors para transformação de respostas
+- Padronize respostas de erro
+- **OBRIGATÓRIO:** Documente todas as APIs com Swagger/OpenAPI (veja seção "Princípios de Desenvolvimento e Qualidade")
+
+#### Serviço de Runtime (O "Executor")
+**Tecnologia:** Go (Golang)
+
+**Propósito:** 
+- Otimizado para alta concorrência
+- Gerencia conexões WebSocket ativas
+- Recebe mensagens dos usuários finais
+- Carrega definição do bot (do Postgres/Redis)
+- Executa lógica do chat em tempo real
+
+**Convenções:**
+- Foque em performance e baixa latência
+- Use goroutines para concorrência
+- Implemente connection pooling
+- Trate erros adequadamente
+- Use context para cancelamento/timeout
+
+---
+
+## Banco de Dados
+
+### PostgreSQL
+**Uso Principal:**
+- Armazenamento de dados relacionais
+- Tabelas: usuários, projetos, definições de fluxo (JSON)
+- Transações ACID
+
+**Convenções:**
+- Use migrations para versionamento do schema
+- Índices apropriados para queries frequentes
+- Normalização adequada, mas considere denormalização quando necessário para performance
+- Campos JSON para armazenar definições de fluxo complexas
+
+### Redis
+**Uso Principal:**
+- Cache de sessão
+- Gerenciamento de estado das conversas ativas
+- Potencialmente como message broker
+
+**Convenções:**
+- Use TTL apropriado para dados em cache
+- Estruture keys de forma consistente (ex: `session:{userId}`, `conversation:{conversationId}`)
+- Considere Redis Streams para message queuing se necessário
+
+---
+
+## Convenções Gerais
+
+### Código
+- **TypeScript:** Use tipos explícitos, evite `any`
+- **Naming:** Use nomes descritivos e consistentes
+- **Clean Code:** Siga rigorosamente os princípios de código limpo (funções pequenas, SOLID, DRY)
+- **Documentação:** Use TSDocs para funções públicas, hooks, componentes reutilizáveis, tipos complexos e lógicas de negócio (veja seção "Princípios de Desenvolvimento e Qualidade")
+- **Comentários:** Use apenas para explicar o "porquê" de decisões complexas ou otimizações, não o "o quê" o código faz
+- **Error Handling:** Trate erros adequadamente em todas as camadas
+- **Logging:** Use logs estruturados para debugging e monitoramento
+
+### Git
+- Commits descritivos e atômicos
+- Branches por feature/fix
+- Pull requests com descrição clara
+
+### Segurança
+- Valide e sanitize todas as entradas
+- Use HTTPS em produção
+- Implemente rate limiting
+- Proteja endpoints sensíveis
+- Armazene secrets de forma segura (variáveis de ambiente)
+
+### Performance
+- Otimize queries de banco de dados
+- Use cache quando apropriado
+- Minimize payloads de API
+- Lazy loading no frontend quando necessário
+- Monitor performance em produção
+
+### Testes
+- Testes unitários para lógica de negócio
+- Testes de integração para APIs
+- Testes E2E para fluxos críticos
+
+---
+
+## Fluxo de Trabalho Recomendado
+
+1. **Novo Feature:**
+   - Criar branch a partir de `main`
+   - Implementar no backend (API) primeiro
+   - Depois implementar no frontend
+   - Testar integração completa
+   - Criar PR com descrição detalhada
+
+2. **Bug Fix:**
+   - Reproduzir o bug
+   - Criar branch de fix
+   - Corrigir e testar
+   - Verificar impacto em outras áreas
+   - Criar PR
+
+---
+
+## Notas Importantes
+
+- O frontend é um SPA único que gerencia tanto páginas públicas quanto o painel privado
+- O backend é separado em dois serviços: API (NestJS) e Runtime (Go)
+- A comunicação entre frontend e backend usa REST para a API e WebSocket para o Runtime
+- As definições de fluxo são armazenadas como JSON no PostgreSQL
+- Redis é usado para cache e gerenciamento de estado em tempo real
+
+---
+
+## Quando Sugerir Mudanças
+
+- Se identificar oportunidades de melhoria de performance
+- Se encontrar padrões que podem ser abstraídos/reutilizados
+- Se detectar problemas de segurança
+- Se sugerir melhorias de UX/UI
+- Se propor otimizações de arquitetura
+
+Sempre explique o "porquê" das sugestões e considere trade-offs.
+
