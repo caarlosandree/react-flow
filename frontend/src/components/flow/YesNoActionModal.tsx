@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { YesNoAction, ButtonActionType } from '@/types/flow';
 import { AutocompleteInput } from './AutocompleteInput';
+import { TextEditorModal } from './TextEditorModal';
 
 interface YesNoActionModalProps {
   isOpen: boolean;
@@ -31,6 +32,8 @@ export function YesNoActionModal({
   const [quickReply, setQuickReply] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [agentId, setAgentId] = useState('');
+  const [isTextEditorOpen, setIsTextEditorOpen] = useState(false);
+  const [isQuickReplyEditorOpen, setIsQuickReplyEditorOpen] = useState(false);
 
   useEffect(() => {
     if (action) {
@@ -137,13 +140,33 @@ export function YesNoActionModal({
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Texto <span className="text-gray-400 text-xs">(Opcional)</span>
               </label>
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 resize-none"
-                placeholder="Digite um texto opcional para esta ação..."
-              />
+              <div className="relative">
+                <div
+                  className="w-full min-h-[60px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                  style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                  dangerouslySetInnerHTML={{ __html: text || '' }}
+                />
+                {!text && (
+                  <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                    Digite um texto opcional para esta ação...
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsTextEditorOpen(true)}
+                  className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-orange-600 transition-colors"
+                  title="Abrir editor completo"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             {actionType === 'quick_reply' && (
@@ -151,13 +174,33 @@ export function YesNoActionModal({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Resposta rápida <span className="text-red-500">*</span>
                 </label>
-                <textarea
-                  value={quickReply}
-                  onChange={(e) => setQuickReply(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 resize-none"
-                  placeholder="Digite a resposta que será enviada..."
-                />
+                <div className="relative">
+                  <div
+                    className="w-full min-h-[60px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                    style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                    dangerouslySetInnerHTML={{ __html: quickReply || '' }}
+                  />
+                  {!quickReply && (
+                    <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                      Digite a resposta que será enviada...
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickReplyEditorOpen(true)}
+                    className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-orange-600 transition-colors"
+                    title="Abrir editor completo"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                      />
+                    </svg>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -222,6 +265,32 @@ export function YesNoActionModal({
           </div>
         </div>
       </div>
+
+      <TextEditorModal
+        isOpen={isTextEditorOpen}
+        title="Editar Texto da Ação"
+        label="Texto"
+        value={text}
+        placeholder="Digite um texto opcional para esta ação..."
+        onSave={(newText) => {
+          setText(newText);
+          setIsTextEditorOpen(false);
+        }}
+        onClose={() => setIsTextEditorOpen(false)}
+      />
+
+      <TextEditorModal
+        isOpen={isQuickReplyEditorOpen}
+        title="Editar Resposta Rápida"
+        label="Resposta rápida"
+        value={quickReply}
+        placeholder="Digite a resposta que será enviada..."
+        onSave={(newQuickReply) => {
+          setQuickReply(newQuickReply);
+          setIsQuickReplyEditorOpen(false);
+        }}
+        onClose={() => setIsQuickReplyEditorOpen(false)}
+      />
     </div>
   );
 }

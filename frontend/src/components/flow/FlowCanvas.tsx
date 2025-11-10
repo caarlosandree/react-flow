@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ReactFlow, Background, Controls, MiniMap, useReactFlow } from '@xyflow/react';
+import { ReactFlow, Background, Controls, MiniMap, useReactFlow, type NodeChange } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { Node, Edge } from '@xyflow/react';
 import type { NodeData } from '@/types/flow';
 import { nodeTypes } from './nodes';
+import { snapToGrid, GRID_SIZE } from '@/utils/flow/grid';
 
 interface FlowCanvasProps {
   nodes: Node<NodeData>[];
@@ -102,6 +103,27 @@ export function FlowCanvas({
     ? [highlightedNodeId, ...highlightedNodeIds.filter((id) => id !== highlightedNodeId)]
     : highlightedNodeIds;
 
+  /**
+   * Intercepta mudanças nos nós para aplicar snap-to-grid quando são movidos.
+   * Aplica snap na posição final quando o nó é movido ou arrastado.
+   */
+  const handleNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      const updatedChanges = changes.map((change) => {
+        // Aplica snap-to-grid quando a posição é atualizada
+        if (change.type === 'position' && change.position) {
+          return {
+            ...change,
+            position: snapToGrid(change.position),
+          };
+        }
+        return change;
+      });
+      onNodesChange(updatedChanges);
+    },
+    [onNodesChange]
+  );
+
   return (
     <div className="flex-1 relative">
       <ReactFlow
@@ -127,8 +149,9 @@ export function FlowCanvas({
         edges={edges.map((edge) => ({
           ...edge,
           selected: edge.id === selectedEdge?.id,
+          type: edge.type || 'smoothstep',
         }))}
-        onNodesChange={onNodesChange}
+        onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onNodeClick={onNodeClick}
@@ -141,7 +164,7 @@ export function FlowCanvas({
         edgesFocusable={true}
         deleteKeyCode="Delete"
       >
-        <Background />
+        <Background gap={GRID_SIZE} size={1} />
         <Controls />
         <MiniMap />
         <FlowDropHandlerInternal onDrop={onDrop} />

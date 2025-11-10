@@ -2,6 +2,7 @@ import { Position } from '@xyflow/react';
 import type { NodeProps } from '@xyflow/react';
 import type { NodeData } from '@/types/flow';
 import { CustomHandle } from '../CustomHandle';
+import { useRef, useEffect, useState } from 'react';
 
 /**
  * Retorna os labels das opções sim/não.
@@ -35,13 +36,54 @@ const getActionLabel = (actionType: string): string => {
 /**
  * Nó customizado para perguntas Sim/Não.
  */
+// @ts-expect-error - NodeProps espera Node<NodeData> mas NodeData já estende Record<string, unknown>
 export function YesNoNode(props: NodeProps<NodeData>) {
   const { data, selected } = props;
-  const labels = data.yesNoOption ? getYesNoLabels(data.yesNoOption) : { positive: 'Sim', negative: 'Não' };
+  const nodeData = data as NodeData;
+  const labels = nodeData.yesNoOption ? getYesNoLabels(nodeData.yesNoOption) : { positive: 'Sim', negative: 'Não' };
+  
+  const positiveButtonRef = useRef<HTMLDivElement>(null);
+  const negativeButtonRef = useRef<HTMLDivElement>(null);
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const [handlePositions, setHandlePositions] = useState<{ positive: string; negative: string }>({
+    positive: '50%',
+    negative: '70%',
+  });
+
+  useEffect(() => {
+    const updateHandlePositions = () => {
+      if (!nodeRef.current || !positiveButtonRef.current || !negativeButtonRef.current) return;
+
+      const nodeRect = nodeRef.current.getBoundingClientRect();
+      const positiveRect = positiveButtonRef.current.getBoundingClientRect();
+      const negativeRect = negativeButtonRef.current.getBoundingClientRect();
+
+      const positiveTop = positiveRect.top - nodeRect.top + positiveRect.height / 2;
+      const negativeTop = negativeRect.top - nodeRect.top + negativeRect.height / 2;
+      const nodeHeight = nodeRect.height;
+
+      setHandlePositions({
+        positive: `${(positiveTop / nodeHeight) * 100}%`,
+        negative: `${(negativeTop / nodeHeight) * 100}%`,
+      });
+    };
+
+    updateHandlePositions();
+    
+    const resizeObserver = new ResizeObserver(updateHandlePositions);
+    if (nodeRef.current) {
+      resizeObserver.observe(nodeRef.current);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [nodeData.question, nodeData.label]);
 
   return (
     <div
-      className={`px-4 py-3 shadow-lg rounded-lg bg-white border-2 min-w-[200px] max-w-[280px] transition-all group ${
+      ref={nodeRef}
+      className={`px-4 py-3 pr-0 shadow-lg rounded-lg bg-white border-2 min-w-[200px] max-w-[280px] transition-all group relative ${
         selected ? 'border-orange-600 ring-2 ring-orange-200' : 'border-orange-500'
       }`}
     >
@@ -64,60 +106,69 @@ export function YesNoNode(props: NodeProps<NodeData>) {
             />
           </svg>
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 pr-4">
           <div className="font-semibold text-sm text-gray-900 mb-1.5">
-            {data.label || 'Sim ou Não'}
+            {nodeData.label || 'Sim ou Não'}
           </div>
 
-          {data.question && (
-            <div className="text-xs text-gray-600 mb-2 line-clamp-2 leading-relaxed">
-              {data.question}
-            </div>
+          {nodeData.question && (
+            <div 
+              className="text-xs text-gray-600 mb-2 line-clamp-2 leading-relaxed"
+              dangerouslySetInnerHTML={{ __html: nodeData.question }}
+            />
           )}
 
           <div className="flex flex-col space-y-2 mt-2">
-            <div className="flex items-center">
-              <div className="flex-1 px-2 py-1.5 bg-green-50 border border-green-200 rounded text-xs">
+            {/* Botão Sim encostado na parede direita */}
+            <div ref={positiveButtonRef} className="relative -mr-4">
+              <div className="px-2 py-1.5 bg-green-50 border border-green-200 rounded-l text-xs border-r-0">
                 <div className="font-medium text-green-900">{labels.positive}</div>
-                {data.positiveAction && (
+                {nodeData.positiveAction && (
                   <div className="text-green-600 text-[10px] mt-0.5 truncate">
-                    {getActionLabel(data.positiveAction.type)}
+                    {getActionLabel(nodeData.positiveAction.type)}
                   </div>
                 )}
               </div>
             </div>
-            <div className="flex items-center">
-              <div className="flex-1 px-2 py-1.5 bg-red-50 border border-red-200 rounded text-xs">
+            {/* Botão Não encostado na parede direita */}
+            <div ref={negativeButtonRef} className="relative -mr-4">
+              <div className="px-2 py-1.5 bg-red-50 border border-red-200 rounded-l text-xs border-r-0">
                 <div className="font-medium text-red-900">{labels.negative}</div>
-                {data.negativeAction && (
+                {nodeData.negativeAction && (
                   <div className="text-red-600 text-[10px] mt-0.5 truncate">
-                    {getActionLabel(data.negativeAction.type)}
+                    {getActionLabel(nodeData.negativeAction.type)}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {data.outputVariable && (
+          {nodeData.outputVariable && (
             <div className="mt-2 text-xs text-gray-500 truncate">
-              Variável: {data.outputVariable}
+              Variável: {nodeData.outputVariable}
             </div>
           )}
         </div>
       </div>
 
-      {/* Handles de saída (source) - posicionados à direita, alinhados com cada botão */}
+      {/* Handles posicionados dentro dos botões */}
       <CustomHandle
         type="source"
         position={Position.Right}
         id="positive"
-        style={{ top: '45%' }}
+        style={{
+          top: handlePositions.positive,
+          right: 0,
+        }}
       />
       <CustomHandle
         type="source"
         position={Position.Right}
         id="negative"
-        style={{ top: '75%' }}
+        style={{
+          top: handlePositions.negative,
+          right: 0,
+        }}
       />
     </div>
   );

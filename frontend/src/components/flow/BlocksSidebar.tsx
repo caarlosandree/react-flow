@@ -13,8 +13,8 @@ export function BlocksSidebar({ onAddNode }: BlocksSidebarProps) {
   const [draggedBlock, setDraggedBlock] = useState<BlockType | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [expandedCategories, setExpandedCategories] = useState<Set<'interaction' | 'script'>>(
-    new Set(['interaction', 'script'])
+  const [expandedCategories, setExpandedCategories] = useState<Set<'interaction' | 'choice' | 'condition' | 'script'>>(
+    new Set(['interaction', 'choice', 'condition', 'script'])
   );
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -52,24 +52,36 @@ export function BlocksSidebar({ onAddNode }: BlocksSidebarProps) {
       acc[block.category].push(block);
       return acc;
     },
-    {} as Record<'interaction' | 'script', BlockType[]>
+    {} as Record<'interaction' | 'choice' | 'condition' | 'script', BlockType[]>
   );
 
   /**
    * Nomes das categorias.
    */
-  const categoryLabels: Record<'interaction' | 'script', string> = {
+  const categoryLabels: Record<'interaction' | 'choice' | 'condition' | 'script', string> = {
     interaction: 'Interação',
+    choice: 'Escolhas',
+    condition: 'Condicionais',
     script: 'Script',
   };
 
   /**
    * Ícones das categorias.
    */
-  const categoryIcons: Record<'interaction' | 'script', React.ReactNode> = {
+  const categoryIcons: Record<'interaction' | 'choice' | 'condition' | 'script', React.ReactNode> = {
     interaction: (
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+      </svg>
+    ),
+    choice: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+      </svg>
+    ),
+    condition: (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
       </svg>
     ),
     script: (
@@ -96,7 +108,7 @@ export function BlocksSidebar({ onAddNode }: BlocksSidebarProps) {
     }
   };
 
-  const toggleCategory = (category: 'interaction' | 'script') => {
+  const toggleCategory = (category: 'interaction' | 'choice' | 'condition' | 'script') => {
     setExpandedCategories((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(category)) {
@@ -140,11 +152,23 @@ export function BlocksSidebar({ onAddNode }: BlocksSidebarProps) {
         text: 'text-red-700',
         hover: 'hover:bg-red-100',
       },
+      indigo: {
+        border: 'border-indigo-500',
+        bg: 'bg-indigo-50',
+        text: 'text-indigo-700',
+        hover: 'hover:bg-indigo-100',
+      },
+      orange: {
+        border: 'border-orange-500',
+        bg: 'bg-orange-50',
+        text: 'text-orange-700',
+        hover: 'hover:bg-orange-100',
+      },
     };
     return colorMap[color] || colorMap.blue;
   };
 
-  const categories: ('interaction' | 'script')[] = ['interaction', 'script'];
+  const categories: ('interaction' | 'choice' | 'condition' | 'script')[] = ['interaction', 'choice', 'condition', 'script'];
 
   return (
     <div className="w-64 bg-white border-r border-gray-200 shadow-sm overflow-y-auto flex flex-col">
@@ -292,7 +316,7 @@ export function BlocksSidebar({ onAddNode }: BlocksSidebarProps) {
                           draggable
                           onDragStart={(e) => handleDragStart(e, block)}
                           onDragEnd={handleDragEnd}
-                          onClick={() => onAddNode(block.type, block.label)}
+                          onDoubleClick={() => onAddNode(block.type, block.label)}
                           className={`
                             p-3 rounded-lg border-2 cursor-move transition-all
                             ${colors.border} ${colors.bg} ${colors.hover}

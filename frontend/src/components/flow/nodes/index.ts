@@ -8,11 +8,13 @@ import { YesNoNode } from './YesNoNode';
 import { ExecuteActionNode } from './ExecuteActionNode';
 import { HttpRequestNode } from './HttpRequestNode';
 import { ScriptNode } from './ScriptNode';
+import { StartNode } from './StartNode';
 
 /**
  * Tipos de nós disponíveis.
  */
 export const nodeTypes: NodeTypes = {
+  start: StartNode,
   message: MessageNode,
   open_message: OpenMessageNode,
   condition: ConditionNode,

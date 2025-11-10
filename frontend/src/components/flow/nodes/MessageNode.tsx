@@ -39,7 +39,10 @@ export function MessageNode(props: NodeProps<NodeData>) {
             {data.label || 'Pergunta aberta'}
           </div>
           {data.content && (
-            <div className="text-xs text-gray-600 line-clamp-2">{data.content}</div>
+            <div 
+              className="text-xs text-gray-600 line-clamp-2"
+              dangerouslySetInnerHTML={{ __html: data.content }}
+            />
           )}
           {data.outputVariable && (
             <div className="text-xs text-blue-600 mt-1">→ {data.outputVariable}</div>

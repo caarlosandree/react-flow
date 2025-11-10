@@ -21,10 +21,17 @@ export function ChatTester({ nodes, edges, onClose, onNodeHighlight }: ChatTeste
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   /**
-   * Encontra o nó inicial (primeiro nó sem conexões de entrada ou primeiro nó de mensagem).
+   * Encontra o nó inicial.
+   * Prioriza nós do tipo 'start', caso contrário busca o primeiro nó sem conexões de entrada.
    */
   const findStartNode = useCallback((): Node<NodeData> | null => {
     if (nodes.length === 0) return null;
+
+    // Prioriza nós do tipo 'start'
+    const startTypeNode = nodes.find((n) => n.type === 'start');
+    if (startTypeNode) {
+      return startTypeNode;
+    }
 
     const nodesWithIncomingEdges = new Set(edges.map((e) => e.target));
     const startNodes = nodes.filter((n) => !nodesWithIncomingEdges.has(n.id));
@@ -170,6 +177,18 @@ export function ChatTester({ nodes, edges, onClose, onNodeHighlight }: ChatTeste
           const nextNodeAfterAction = findNextNode(node.id);
           if (nextNodeAfterAction) {
             setTimeout(() => processNode(nextNodeAfterAction), 500);
+          } else {
+            setIsFinished(true);
+            onNodeHighlight(null);
+          }
+          break;
+
+        case 'start':
+          // Nó de início apenas passa para o próximo nó sem fazer nada
+          setIsWaitingInput(false);
+          const nextNodeAfterStart = findNextNode(node.id);
+          if (nextNodeAfterStart) {
+            setTimeout(() => processNode(nextNodeAfterStart), 500);
           } else {
             setIsFinished(true);
             onNodeHighlight(null);

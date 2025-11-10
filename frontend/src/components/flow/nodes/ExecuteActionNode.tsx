@@ -56,9 +56,10 @@ export function ExecuteActionNode(props: NodeProps<NodeData>) {
           </div>
 
           {data.text && (
-            <div className="text-xs text-gray-600 mb-2 line-clamp-2 leading-relaxed">
-              {data.text}
-            </div>
+            <div 
+              className="text-xs text-gray-600 mb-2 line-clamp-2 leading-relaxed"
+              dangerouslySetInnerHTML={{ __html: data.text }}
+            />
           )}
 
           {data.executeAction && (
@@ -67,14 +68,16 @@ export function ExecuteActionNode(props: NodeProps<NodeData>) {
                 {getActionLabel(data.executeAction.type)}
               </div>
               {data.executeAction.text && (
-                <div className="text-indigo-700 text-[10px] mt-0.5 line-clamp-1">
-                  {data.executeAction.text}
-                </div>
+                <div 
+                  className="text-indigo-700 text-[10px] mt-0.5 line-clamp-1"
+                  dangerouslySetInnerHTML={{ __html: data.executeAction.text }}
+                />
               )}
               {data.executeAction.quickReply && (
-                <div className="text-indigo-600 text-[10px] mt-0.5 truncate">
-                  {data.executeAction.quickReply}
-                </div>
+                <div 
+                  className="text-indigo-600 text-[10px] mt-0.5 truncate"
+                  dangerouslySetInnerHTML={{ __html: data.executeAction.quickReply }}
+                />
               )}
               {data.executeAction.departmentId && (
                 <div className="text-indigo-600 text-[10px] mt-0.5 truncate">

@@ -2,8 +2,10 @@ import type { BlockType } from '@/types/flow';
 
 /**
  * Configuração dos blocos disponíveis na sidebar.
+ * Organizados por ordem de prioridade dentro de cada categoria.
  */
 export const availableBlocks: BlockType[] = [
+  // Interação - ordem de prioridade: mais usados primeiro
   {
     type: 'message',
     label: 'Pergunta aberta',
@@ -40,30 +42,7 @@ export const availableBlocks: BlockType[] = [
     description: 'Finaliza o fluxo',
     category: 'interaction',
   },
-  {
-    type: 'condition',
-    label: 'Condição',
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-      </svg>
-    ),
-    color: 'yellow',
-    description: 'Avalia uma condição',
-    category: 'script',
-  },
-  {
-    type: 'action',
-    label: 'Ação',
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-    ),
-    color: 'purple',
-    description: 'Executa uma ação',
-    category: 'script',
-  },
+  // Escolhas - blocos com botões e múltiplos direcionamentos
   {
     type: 'yes_no',
     label: 'Sim ou Não',
@@ -74,8 +53,33 @@ export const availableBlocks: BlockType[] = [
     ),
     color: 'orange',
     description: 'Pergunta com resposta sim/não',
-    category: 'interaction',
+    category: 'choice',
   },
+  {
+    type: 'action',
+    label: 'Ação',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    ),
+    color: 'purple',
+    description: 'Múltiplos botões com ações e direcionamentos',
+    category: 'choice',
+  },
+  {
+    type: 'condition',
+    label: 'Condição',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+      </svg>
+    ),
+    color: 'yellow',
+    description: 'Avalia condições com múltiplos direcionamentos',
+    category: 'choice',
+  },
+  // Scripts - ordem de prioridade: mais usados primeiro
   {
     type: 'execute_action',
     label: 'Executar Ação',

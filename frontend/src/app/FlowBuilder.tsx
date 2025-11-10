@@ -6,6 +6,12 @@ import { AppSidebar } from '@/components/AppSidebar';
 import type { NodeData, ValidationResult } from '@/types/flow';
 import { validateFlow } from '@/utils/flow/validation';
 import { exportFlow, importFlow } from '@/utils/flow/export';
+import { snapToGrid, GRID_SIZE } from '@/utils/flow/grid';
+
+const NODE_HORIZONTAL_SPACING = GRID_SIZE * 12;
+const NODE_VERTICAL_SPACING = GRID_SIZE * 8;
+const DEFAULT_CANVAS_START = snapToGrid({ x: 260, y: 140 });
+import { organizeNodesIntelligently } from '@/utils/flow/layout';
 import {
   BlocksSidebar,
   FlowCanvas,
@@ -61,15 +67,16 @@ export function FlowBuilderPage() {
           setNodes(definition.nodes);
         }
         if (definition.edges) {
-          setEdges(definition.edges);
+          // Garante que todas as edges tenham o tipo smoothstep
+          setEdges(definition.edges.map((edge) => ({ ...edge, type: edge.type || 'smoothstep' })));
         }
       } else {
         setNodes([
           {
             id: 'start-1',
-            type: 'message',
+            type: 'start',
             position: { x: 250, y: 100 },
-            data: { label: 'Mensagem Inicial', content: 'Bem-vindo! Como posso ajudar?' },
+            data: { label: 'Início' },
           },
         ]);
         setEdges([]);
@@ -329,7 +336,7 @@ export function FlowBuilderPage() {
 
   const onConnect = useCallback(
     (params: Parameters<typeof addEdge>[0]) => {
-      setEdges((eds) => addEdge(params, eds));
+      setEdges((eds) => addEdge({ ...params, type: 'smoothstep' }, eds));
     },
     [setEdges]
   );
@@ -385,18 +392,35 @@ export function FlowBuilderPage() {
         baseData.elseCondition = true;
       }
       
+      const nodePosition = snapToGrid(
+        position
+          ? position
+          : selectedNode
+              ? {
+                  x: (selectedNode.positionAbsolute?.x ?? selectedNode.position.x) + NODE_HORIZONTAL_SPACING,
+                  y: selectedNode.positionAbsolute?.y ?? selectedNode.position.y,
+                }
+              : nodes.length > 0
+                ? {
+                    x: nodes.reduce((sum, node) => sum + (node.position.x ?? 0), 0) / nodes.length,
+                    y:
+                      Math.max(
+                        ...nodes.map((node) => (node.position.y ?? 0)),
+                      ) + NODE_VERTICAL_SPACING,
+                  }
+                : DEFAULT_CANVAS_START,
+      );
+      
       const newNode: Node<NodeData> = {
         id: `${type}-${Date.now()}`,
         type,
-        position: position || {
-          x: Math.random() * 400 + 200,
-          y: Math.random() * 400 + 200,
-        },
+        position: nodePosition,
         data: baseData,
       };
       setNodes((nds) => [...nds, newNode]);
+      setSelectedNode(newNode);
     },
-    [setNodes]
+    [setNodes, selectedNode, nodes, setSelectedNode]
   );
 
   const handleDrop = useCallback(
@@ -418,6 +442,14 @@ export function FlowBuilderPage() {
     setShowValidation(true);
   }, [nodes, edges]);
 
+  /**
+   * Organiza os nós de forma inteligente baseado nas conexões.
+   */
+  const handleOrganizeNodes = useCallback(() => {
+    const organizedNodes = organizeNodesIntelligently(nodes, edges);
+    setNodes(organizedNodes);
+  }, [nodes, edges, setNodes]);
+
   const handleImport = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
@@ -438,7 +470,8 @@ export function FlowBuilderPage() {
             )
           ) {
             setNodes(imported.nodes);
-            setEdges(imported.edges);
+            // Garante que todas as edges importadas tenham o tipo smoothstep
+            setEdges(imported.edges.map((edge) => ({ ...edge, type: edge.type || 'smoothstep' })));
             setSelectedNode(null);
             setSelectedEdge(null);
           }
@@ -612,6 +645,20 @@ export function FlowBuilderPage() {
                 </button>
                 <div className="absolute right-full mr-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-medium text-white bg-gray-900 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
                   Validar
+                </div>
+              </div>
+              <div className="relative group">
+                <button
+                  onClick={handleOrganizeNodes}
+                  className="p-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                  title="Organizar nós automaticamente"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+                  </svg>
+                </button>
+                <div className="absolute right-full mr-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-medium text-white bg-gray-900 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                  Organizar Nodes
                 </div>
               </div>
               <div className="relative group">

@@ -45,6 +45,15 @@ export function validateFlow(nodes: Node<NodeData>[], edges: Edge[]): Validation
     }
   });
 
+  // Validação: nós de início não devem ter conexões de entrada
+  const startNodes = nodes.filter((n) => n.type === 'start');
+  startNodes.forEach((startNode) => {
+    const hasIncomingEdges = edges.some((edge) => edge.target === startNode.id);
+    if (hasIncomingEdges) {
+      warnings.push(`O nó de início "${startNode.data.label}" tem conexões de entrada`);
+    }
+  });
+
   // Validação: nós de fim não devem ter conexões de saída
   const endNodes = nodes.filter((n) => n.type === 'end');
   endNodes.forEach((endNode) => {
@@ -55,6 +64,8 @@ export function validateFlow(nodes: Node<NodeData>[], edges: Edge[]): Validation
   });
 
   // Validação: verificar se há nós isolados (sem conexões)
+  // Nós desconectados em fluxos com múltiplos nós são erros críticos
+  // O nó de início pode ser o único nó sem conexões (é válido)
   const connectedNodeIds = new Set<string>();
   edges.forEach((edge) => {
     connectedNodeIds.add(edge.source);
@@ -62,8 +73,11 @@ export function validateFlow(nodes: Node<NodeData>[], edges: Edge[]): Validation
   });
 
   nodes.forEach((node) => {
-    if (!connectedNodeIds.has(node.id) && nodes.length > 1) {
-      warnings.push(`O nó "${node.data.label}" não está conectado a outros nós`);
+    // Permite que o nó de início seja o único nó sem conexões
+    const isStartNode = node.type === 'start';
+    const isOnlyNode = nodes.length === 1;
+    if (!connectedNodeIds.has(node.id) && nodes.length > 1 && !isStartNode) {
+      errors.push(`O nó "${node.data.label}" não está conectado a outros nós`);
     }
   });
 

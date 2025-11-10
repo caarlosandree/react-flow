@@ -122,7 +122,7 @@ export interface BlockType {
   icon: React.ReactNode;
   color: string;
   description: string;
-  category: 'interaction' | 'script';
+  category: 'interaction' | 'choice' | 'condition' | 'script';
 }
 
 /**

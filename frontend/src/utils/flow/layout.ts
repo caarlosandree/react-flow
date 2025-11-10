@@ -1,191 +1,163 @@
 import type { Node, Edge } from '@xyflow/react';
-import { Position } from '@xyflow/react';
 import type { NodeData } from '@/types/flow';
-
-export type LayoutDirection = 'down' | 'up' | 'right' | 'left';
-
-const HORIZONTAL_SPACING = 250;
-const VERTICAL_SPACING = 150;
+import { snapToGrid } from './grid';
 
 /**
- * Organiza os nós do fluxo em uma direção específica usando layout hierárquico.
- * 
- * @param nodes - Array de nós do fluxo
- * @param edges - Array de arestas (conexões) do fluxo
- * @param direction - Direção do layout ('down', 'up', 'right', 'left')
- * @returns Array de nós com posições atualizadas
+ * Configurações de layout para organização automática.
  */
-export function organizeFlowLayout(
-  nodes: Node<NodeData>[],
-  edges: Edge[],
-  direction: LayoutDirection = 'down'
-): Node<NodeData>[] {
-  if (nodes.length === 0) return nodes;
+const LAYOUT_CONFIG = {
+  /** Espaçamento horizontal entre camadas (esquerda para direita) */
+  HORIZONTAL_SPACING: 300,
+  /** Espaçamento vertical entre nós na mesma camada */
+  VERTICAL_SPACING: 150,
+  /** Posição inicial X */
+  START_X: 100,
+  /** Posição inicial Y */
+  START_Y: 100,
+};
 
-  // Cria grafo de adjacência (filhos de cada nó)
-  const childrenMap = new Map<string, string[]>();
-  const parentMap = new Map<string, string[]>();
-
-  nodes.forEach((node) => {
-    childrenMap.set(node.id, []);
-    parentMap.set(node.id, []);
-  });
-
-  edges.forEach((edge) => {
-    const source = edge.source;
-    const target = edge.target;
-
-    if (!childrenMap.has(source)) {
-      childrenMap.set(source, []);
-    }
-    if (!parentMap.has(target)) {
-      parentMap.set(target, []);
-    }
-
-    childrenMap.get(source)!.push(target);
-    parentMap.get(target)!.push(source);
-  });
-
-  // Encontra nós raiz (sem pais)
-  const rootNodes = nodes.filter((node) => {
-    const parents = parentMap.get(node.id) || [];
-    return parents.length === 0;
-  });
-
-  // Se não houver nós raiz, usa o primeiro nó
-  if (rootNodes.length === 0 && nodes.length > 0) {
-    rootNodes.push(nodes[0]);
+/**
+ * Encontra o nó inicial (sem conexões de entrada).
+ * Prioriza nós do tipo 'start', caso contrário busca o primeiro nó sem entrada.
+ * 
+ * @param nodes - Array de nós
+ * @param edges - Array de arestas
+ * @returns ID do nó inicial ou null se não encontrado
+ */
+function findStartNode(nodes: Node<NodeData>[], edges: Edge[]): string | null {
+  const nodesWithIncoming = new Set(edges.map((edge) => edge.target));
+  
+  // Prioriza nós do tipo 'start'
+  const startNode = nodes.find((node) => node.type === 'start');
+  if (startNode) {
+    return startNode.id;
   }
-
-  // Calcula níveis (camadas) de cada nó usando BFS
-  const levels = new Map<string, number>();
-  const visited = new Set<string>();
-
-  rootNodes.forEach((root) => {
-    const queue: Array<{ id: string; level: number }> = [{ id: root.id, level: 0 }];
-    visited.add(root.id);
-    levels.set(root.id, 0);
-
-    while (queue.length > 0) {
-      const { id, level } = queue.shift()!;
-      const children = childrenMap.get(id) || [];
-
-      children.forEach((childId) => {
-        if (!visited.has(childId)) {
-          visited.add(childId);
-          const childLevel = level + 1;
-          levels.set(childId, childLevel);
-          queue.push({ id: childId, level: childLevel });
-        } else {
-          // Se já foi visitado, usa o maior nível
-          const currentLevel = levels.get(childId) || 0;
-          if (level + 1 > currentLevel) {
-            levels.set(childId, level + 1);
-          }
-        }
-      });
+  
+  // Se não encontrou um nó 'start', busca o primeiro sem entrada
+  for (const node of nodes) {
+    if (!nodesWithIncoming.has(node.id)) {
+      return node.id;
     }
-  });
-
-  // Garante que todos os nós tenham um nível atribuído
-  nodes.forEach((node) => {
-    if (!levels.has(node.id)) {
-      // Nós desconectados vão para o nível 0
-      levels.set(node.id, 0);
-    }
-  });
-
-  // Agrupa nós por nível
-  const nodesByLevel = new Map<number, Node<NodeData>[]>();
-  nodes.forEach((node) => {
-    const level = levels.get(node.id) || 0;
-    if (!nodesByLevel.has(level)) {
-      nodesByLevel.set(level, []);
-    }
-    nodesByLevel.get(level)!.push(node);
-  });
-
-  // Define posições dos handles baseado na direção
-  const getHandlePositions = (direction: LayoutDirection) => {
-    switch (direction) {
-      case 'down':
-        return {
-          sourcePosition: Position.Bottom,
-          targetPosition: Position.Top,
-        };
-      case 'up':
-        return {
-          sourcePosition: Position.Top,
-          targetPosition: Position.Bottom,
-        };
-      case 'right':
-        return {
-          sourcePosition: Position.Right,
-          targetPosition: Position.Left,
-        };
-      case 'left':
-        return {
-          sourcePosition: Position.Left,
-          targetPosition: Position.Right,
-        };
-    }
-  };
-
-  const handlePositions = getHandlePositions(direction);
-
-  // Calcula posições baseado na direção
-  const positionedNodes: Node<NodeData>[] = [];
-
-  nodesByLevel.forEach((levelNodes, level) => {
-    levelNodes.forEach((node, index) => {
-      let x = 0;
-      let y = 0;
-
-      switch (direction) {
-        case 'down':
-          x = (index - (levelNodes.length - 1) / 2) * HORIZONTAL_SPACING;
-          y = level * VERTICAL_SPACING;
-          break;
-        case 'up':
-          x = (index - (levelNodes.length - 1) / 2) * HORIZONTAL_SPACING;
-          y = -level * VERTICAL_SPACING;
-          break;
-        case 'right':
-          x = level * HORIZONTAL_SPACING;
-          y = (index - (levelNodes.length - 1) / 2) * VERTICAL_SPACING;
-          break;
-        case 'left':
-          x = -level * HORIZONTAL_SPACING;
-          y = (index - (levelNodes.length - 1) / 2) * VERTICAL_SPACING;
-          break;
-      }
-
-      positionedNodes.push({
-        ...node,
-        position: { x, y },
-        sourcePosition: handlePositions.sourcePosition,
-        targetPosition: handlePositions.targetPosition,
-      });
-    });
-  });
-
-  // Centraliza o layout calculando o centro de massa
-  if (positionedNodes.length > 0) {
-    const minX = Math.min(...positionedNodes.map((n) => n.position.x));
-    const maxX = Math.max(...positionedNodes.map((n) => n.position.x));
-    const minY = Math.min(...positionedNodes.map((n) => n.position.y));
-    const maxY = Math.max(...positionedNodes.map((n) => n.position.y));
-
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-
-    // Ajusta todas as posições para centralizar em (0, 0)
-    positionedNodes.forEach((node) => {
-      node.position.x -= centerX;
-      node.position.y -= centerY;
-    });
   }
-
-  return positionedNodes;
+  
+  // Se não encontrou um nó sem entrada, retorna o primeiro
+  return nodes.length > 0 ? nodes[0].id : null;
 }
 
+/**
+ * Calcula as camadas (layers) dos nós baseado na distância do nó inicial.
+ * 
+ * @param nodes - Array de nós
+ * @param edges - Array de arestas
+ * @param startNodeId - ID do nó inicial
+ * @returns Map de nodeId -> layer (camada)
+ */
+function calculateLayers(
+  nodes: Node<NodeData>[],
+  edges: Edge[],
+  startNodeId: string
+): Map<string, number> {
+  const layers = new Map<string, number>();
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  
+  // Cria um mapa de adjacência (source -> targets[])
+  const adjacencyMap = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (!adjacencyMap.has(edge.source)) {
+      adjacencyMap.set(edge.source, []);
+    }
+    adjacencyMap.get(edge.source)!.push(edge.target);
+  }
+  
+  // BFS para calcular camadas
+  const queue: Array<{ id: string; layer: number }> = [{ id: startNodeId, layer: 0 }];
+  const visited = new Set<string>();
+  
+  while (queue.length > 0) {
+    const { id, layer } = queue.shift()!;
+    
+    if (visited.has(id)) continue;
+    visited.add(id);
+    layers.set(id, layer);
+    
+    const targets = adjacencyMap.get(id) || [];
+    for (const targetId of targets) {
+      if (!visited.has(targetId) && nodeMap.has(targetId)) {
+        queue.push({ id: targetId, layer: layer + 1 });
+      }
+    }
+  }
+  
+  // Adiciona nós não conectados na última camada
+  for (const node of nodes) {
+    if (!layers.has(node.id)) {
+      const layerValues = Array.from(layers.values());
+      const maxLayer = layerValues.length > 0 ? Math.max(...layerValues) : 0;
+      layers.set(node.id, maxLayer + 1);
+    }
+  }
+  
+  return layers;
+}
+
+/**
+ * Organiza os nós em layout horizontal (esquerda para direita) melhorando o espaçamento.
+ * Preserva a estrutura atual, apenas melhorando o layout e espaçamento.
+ * 
+ * @param nodes - Array de nós
+ * @param edges - Array de arestas
+ * @returns Array de nós com posições atualizadas
+ */
+export function organizeNodesIntelligently(
+  nodes: Node<NodeData>[],
+  edges: Edge[]
+): Node<NodeData>[] {
+  if (nodes.length === 0) return nodes;
+  
+  const startNodeId = findStartNode(nodes, edges);
+  if (!startNodeId) return nodes;
+  
+  const layers = calculateLayers(nodes, edges, startNodeId);
+  
+  // Agrupa nós por camada
+  const nodesByLayer = new Map<number, Node<NodeData>[]>();
+  for (const node of nodes) {
+    const layer = layers.get(node.id) || 0;
+    if (!nodesByLayer.has(layer)) {
+      nodesByLayer.set(layer, []);
+    }
+    nodesByLayer.get(layer)!.push(node);
+  }
+  
+  // Ordena nós dentro de cada camada pela posição Y atual (preserva ordem relativa)
+  for (const [layer, layerNodes] of nodesByLayer.entries()) {
+    layerNodes.sort((a, b) => {
+      const aY = a.position?.y || 0;
+      const bY = b.position?.y || 0;
+      return aY - bY;
+    });
+  }
+  
+  // Calcula posições - layout horizontal (esquerda para direita)
+  const updatedNodes = nodes.map((node) => {
+    const layer = layers.get(node.id) || 0;
+    const nodesInLayer = nodesByLayer.get(layer) || [];
+    const nodeIndex = nodesInLayer.findIndex((n) => n.id === node.id);
+    
+    // Posição X aumenta da esquerda para direita (baseada na camada)
+    const x = LAYOUT_CONFIG.START_X + layer * LAYOUT_CONFIG.HORIZONTAL_SPACING;
+    
+    // Posição Y centraliza os nós da mesma camada verticalmente
+    // Mantém a ordem relativa dentro da camada
+    const layerHeight = nodesInLayer.length * LAYOUT_CONFIG.VERTICAL_SPACING;
+    const startY = LAYOUT_CONFIG.START_Y - layerHeight / 2 + LAYOUT_CONFIG.VERTICAL_SPACING / 2;
+    const y = startY + nodeIndex * LAYOUT_CONFIG.VERTICAL_SPACING;
+    
+    return {
+      ...node,
+      position: snapToGrid({ x, y }),
+    };
+  });
+  
+  return updatedNodes;
+}

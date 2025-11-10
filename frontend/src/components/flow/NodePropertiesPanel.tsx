@@ -5,6 +5,7 @@ import { ButtonModal } from './ButtonModal';
 import { YesNoActionModal } from './YesNoActionModal';
 import { AutocompleteInput } from './AutocompleteInput';
 import { ScriptEditorModal } from './ScriptEditorModal';
+import { TextEditorModal } from './TextEditorModal';
 
 interface NodePropertiesPanelProps {
   node: Node<NodeData>;
@@ -32,6 +33,14 @@ export function NodePropertiesPanel({
   const [dragOverConditionId, setDragOverConditionId] = useState<string | null>(null);
   const [headerInput, setHeaderInput] = useState('');
   const [isScriptEditorModalOpen, setIsScriptEditorModalOpen] = useState(false);
+  const [isTextEditorModalOpen, setIsTextEditorModalOpen] = useState(false);
+  const [textEditorConfig, setTextEditorConfig] = useState<{
+    title: string;
+    label: string;
+    value: string;
+    placeholder: string;
+    field: string;
+  } | null>(null);
 
   const handleAddButton = () => {
     setEditingButton(null);
@@ -359,6 +368,43 @@ try {
     setIsScriptEditorModalOpen(false);
   };
 
+  const handleSaveText = (text: string) => {
+    if (!textEditorConfig) return;
+
+    const { field } = textEditorConfig;
+
+    if (field === 'content') {
+      onUpdate(node.id, { content: text });
+    } else if (field === 'text') {
+      onUpdate(node.id, { text });
+    } else if (field === 'question') {
+      onUpdate(node.id, { question: text });
+    } else if (field === 'executeAction.text') {
+      const currentAction = node.data.executeAction;
+      if (currentAction) {
+        onUpdate(node.id, {
+          executeAction: {
+            ...currentAction,
+            text,
+          },
+        });
+      }
+    } else if (field === 'executeAction.quickReply') {
+      const currentAction = node.data.executeAction;
+      if (currentAction) {
+        onUpdate(node.id, {
+          executeAction: {
+            ...currentAction,
+            quickReply: text,
+          },
+        });
+      }
+    }
+
+    setIsTextEditorModalOpen(false);
+    setTextEditorConfig(null);
+  };
+
   return (
     <>
       <div className="w-80 bg-white border-l border-gray-200 shadow-lg overflow-y-auto">
@@ -397,13 +443,42 @@ try {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     {node.type === 'message' ? 'Pergunta' : 'Mensagem'}
                   </label>
-                  <textarea
-                    value={node.data.content || ''}
-                    onChange={(e) => onUpdate(node.id, { content: e.target.value })}
-                    rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                    placeholder={node.type === 'message' ? 'Digite a pergunta...' : 'Digite a mensagem...'}
-                  />
+                  <div className="relative">
+                    <div
+                      className="w-full min-h-[80px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                      style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                      dangerouslySetInnerHTML={{ __html: node.data.content || '' }}
+                    />
+                    {!node.data.content && (
+                      <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                        {node.type === 'message' ? 'Digite a pergunta...' : 'Digite a mensagem...'}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTextEditorConfig({
+                          title: node.type === 'message' ? 'Editar Pergunta' : 'Editar Mensagem',
+                          label: node.type === 'message' ? 'Pergunta' : 'Mensagem',
+                          value: node.data.content || '',
+                          placeholder: node.type === 'message' ? 'Digite a pergunta...' : 'Digite a mensagem...',
+                          field: 'content',
+                        });
+                        setIsTextEditorModalOpen(true);
+                      }}
+                      className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-blue-600 transition-colors"
+                      title="Abrir editor completo"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 {node.type === 'message' && (
@@ -620,13 +695,42 @@ try {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Texto <span className="text-gray-400 text-xs">(Opcional)</span>
                   </label>
-                  <textarea
-                    value={node.data.text || ''}
-                    onChange={(e) => onUpdate(node.id, { text: e.target.value })}
-                    rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none"
-                    placeholder="Digite o texto da ação..."
-                  />
+                  <div className="relative">
+                    <div
+                      className="w-full min-h-[80px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                      style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                      dangerouslySetInnerHTML={{ __html: node.data.text || '' }}
+                    />
+                    {!node.data.text && (
+                      <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                        Digite o texto da ação...
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTextEditorConfig({
+                          title: 'Editar Texto da Ação',
+                          label: 'Texto',
+                          value: node.data.text || '',
+                          placeholder: 'Digite o texto da ação...',
+                          field: 'text',
+                        });
+                        setIsTextEditorModalOpen(true);
+                      }}
+                      className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-purple-600 transition-colors"
+                      title="Abrir editor completo"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -682,9 +786,10 @@ try {
                                 {button.name}
                               </div>
                               {button.text && (
-                                <div className="text-xs text-gray-600 mt-0.5 line-clamp-1">
-                                  {button.text}
-                                </div>
+                                <div 
+                                  className="text-xs text-gray-600 mt-0.5 line-clamp-1"
+                                  dangerouslySetInnerHTML={{ __html: button.text }}
+                                />
                               )}
                               <div className="text-xs text-gray-500 mt-0.5">
                                 {getActionLabel(button.action)}
@@ -775,13 +880,42 @@ try {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Pergunta <span className="text-red-500">*</span>
                   </label>
-                  <textarea
-                    value={node.data.question || ''}
-                    onChange={(e) => onUpdate(node.id, { question: e.target.value })}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 resize-none"
-                    placeholder="Digite a pergunta para sim ou não..."
-                  />
+                  <div className="relative">
+                    <div
+                      className="w-full min-h-[60px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                      style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                      dangerouslySetInnerHTML={{ __html: node.data.question || '' }}
+                    />
+                    {!node.data.question && (
+                      <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                        Digite a pergunta para sim ou não...
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTextEditorConfig({
+                          title: 'Editar Pergunta',
+                          label: 'Pergunta',
+                          value: node.data.question || '',
+                          placeholder: 'Digite a pergunta para sim ou não...',
+                          field: 'question',
+                        });
+                        setIsTextEditorModalOpen(true);
+                      }}
+                      className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-orange-600 transition-colors"
+                      title="Abrir editor completo"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -812,14 +946,16 @@ try {
                             {getActionLabel(node.data.positiveAction.type)}
                           </div>
                           {node.data.positiveAction.text && (
-                            <div className="text-xs text-green-700 mt-0.5">
-                              {node.data.positiveAction.text}
-                            </div>
+                            <div 
+                              className="text-xs text-green-700 mt-0.5"
+                              dangerouslySetInnerHTML={{ __html: node.data.positiveAction.text }}
+                            />
                           )}
                           {node.data.positiveAction.quickReply && (
-                            <div className="text-xs text-green-600 mt-0.5">
-                              {node.data.positiveAction.quickReply}
-                            </div>
+                            <div 
+                              className="text-xs text-green-600 mt-0.5"
+                              dangerouslySetInnerHTML={{ __html: node.data.positiveAction.quickReply }}
+                            />
                           )}
                         </div>
                       ) : (
@@ -847,14 +983,16 @@ try {
                             {getActionLabel(node.data.negativeAction.type)}
                           </div>
                           {node.data.negativeAction.text && (
-                            <div className="text-xs text-red-700 mt-0.5">
-                              {node.data.negativeAction.text}
-                            </div>
+                            <div 
+                              className="text-xs text-red-700 mt-0.5"
+                              dangerouslySetInnerHTML={{ __html: node.data.negativeAction.text }}
+                            />
                           )}
                           {node.data.negativeAction.quickReply && (
-                            <div className="text-xs text-red-600 mt-0.5">
-                              {node.data.negativeAction.quickReply}
-                            </div>
+                            <div 
+                              className="text-xs text-red-600 mt-0.5"
+                              dangerouslySetInnerHTML={{ __html: node.data.negativeAction.quickReply }}
+                            />
                           )}
                         </div>
                       ) : (
@@ -933,22 +1071,42 @@ try {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Texto <span className="text-gray-400 text-xs">(Opcional)</span>
                       </label>
-                      <textarea
-                        value={node.data.executeAction?.text || ''}
-                        onChange={(e) => {
-                          const currentAction = node.data.executeAction;
-                          if (!currentAction) return;
-                          onUpdate(node.id, {
-                            executeAction: {
-                              ...currentAction,
-                              text: e.target.value,
-                            },
-                          });
-                        }}
-                        rows={3}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
-                        placeholder="Digite um texto opcional para esta ação..."
-                      />
+                      <div className="relative">
+                        <div
+                          className="w-full min-h-[60px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                          style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: node.data.executeAction?.text || '' }}
+                        />
+                        {!node.data.executeAction?.text && (
+                          <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                            Digite um texto opcional para esta ação...
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTextEditorConfig({
+                              title: 'Editar Texto da Ação',
+                              label: 'Texto',
+                              value: node.data.executeAction?.text || '',
+                              placeholder: 'Digite um texto opcional para esta ação...',
+                              field: 'executeAction.text',
+                            });
+                            setIsTextEditorModalOpen(true);
+                          }}
+                          className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-indigo-600 transition-colors"
+                          title="Abrir editor completo"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                            />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
 
                     {node.data.executeAction?.type === 'quick_reply' && (
@@ -956,22 +1114,42 @@ try {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Resposta rápida <span className="text-red-500">*</span>
                         </label>
-                        <textarea
-                          value={node.data.executeAction?.quickReply || ''}
-                          onChange={(e) => {
-                            const currentAction = node.data.executeAction;
-                            if (!currentAction) return;
-                            onUpdate(node.id, {
-                              executeAction: {
-                                ...currentAction,
-                                quickReply: e.target.value,
-                              },
-                            });
-                          }}
-                          rows={3}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
-                          placeholder="Digite a resposta que será enviada..."
-                        />
+                        <div className="relative">
+                          <div
+                            className="w-full min-h-[60px] px-3 py-2 pr-10 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 text-sm overflow-hidden"
+                            style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                            dangerouslySetInnerHTML={{ __html: node.data.executeAction?.quickReply || '' }}
+                          />
+                          {!node.data.executeAction?.quickReply && (
+                            <div className="absolute top-2 left-3 text-gray-400 text-sm pointer-events-none">
+                              Digite a resposta que será enviada...
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTextEditorConfig({
+                                title: 'Editar Resposta Rápida',
+                                label: 'Resposta rápida',
+                                value: node.data.executeAction?.quickReply || '',
+                                placeholder: 'Digite a resposta que será enviada...',
+                                field: 'executeAction.quickReply',
+                              });
+                              setIsTextEditorModalOpen(true);
+                            }}
+                            className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-indigo-600 transition-colors"
+                            title="Abrir editor completo"
+                          >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                              />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -1299,6 +1477,21 @@ try {
         onSave={handleSaveScript}
         onClose={() => setIsScriptEditorModalOpen(false)}
       />
+
+      {textEditorConfig && (
+        <TextEditorModal
+          isOpen={isTextEditorModalOpen}
+          title={textEditorConfig.title}
+          label={textEditorConfig.label}
+          value={textEditorConfig.value}
+          placeholder={textEditorConfig.placeholder}
+          onSave={handleSaveText}
+          onClose={() => {
+            setIsTextEditorModalOpen(false);
+            setTextEditorConfig(null);
+          }}
+        />
+      )}
     </>
   );
 }

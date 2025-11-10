@@ -2,6 +2,7 @@ import { Position } from '@xyflow/react';
 import type { NodeProps } from '@xyflow/react';
 import type { NodeData } from '@/types/flow';
 import { CustomHandle } from '../CustomHandle';
+import { useRef, useEffect, useState } from 'react';
 
 /**
  * Nó customizado para condições.
@@ -11,25 +12,56 @@ export function ConditionNode(props: NodeProps<NodeData>) {
   const ifConditions = data.ifConditions || [];
   const hasElse = data.elseCondition !== false;
 
-  const calculateHandlePosition = (index: number, total: number, hasElse: boolean): string => {
-    if (!hasElse) {
-      const spacing = 100 / (total + 1);
-      return `${(index + 1) * spacing}%`;
-    }
-    const spacing = 100 / (total + 2);
-    return `${(index + 1) * spacing}%`;
-  };
+  const conditionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const elseRef = useRef<HTMLDivElement>(null);
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const [handlePositions, setHandlePositions] = useState<Map<string, string>>(new Map());
 
-  const elsePosition = (): string => {
-    const total = ifConditions.length;
-    if (total === 0) return '50%';
-    const spacing = 100 / (total + 2);
-    return `${(total + 1) * spacing}%`;
-  };
+  useEffect(() => {
+    const updateHandlePositions = () => {
+      if (!nodeRef.current) return;
+
+      const nodeRect = nodeRef.current.getBoundingClientRect();
+      const newPositions = new Map<string, string>();
+
+      // Atualiza posições das condições SE
+      ifConditions.forEach((condition) => {
+        const conditionElement = conditionRefs.current.get(condition.id);
+        if (conditionElement) {
+          const conditionRect = conditionElement.getBoundingClientRect();
+          const conditionTop = conditionRect.top - nodeRect.top + conditionRect.height / 2;
+          const nodeHeight = nodeRect.height;
+          newPositions.set(condition.id, `${(conditionTop / nodeHeight) * 100}%`);
+        }
+      });
+
+      // Atualiza posição do SENÃO
+      if (hasElse && elseRef.current) {
+        const elseRect = elseRef.current.getBoundingClientRect();
+        const elseTop = elseRect.top - nodeRect.top + elseRect.height / 2;
+        const nodeHeight = nodeRect.height;
+        newPositions.set('else', `${(elseTop / nodeHeight) * 100}%`);
+      }
+
+      setHandlePositions(newPositions);
+    };
+
+    updateHandlePositions();
+    
+    const resizeObserver = new ResizeObserver(updateHandlePositions);
+    if (nodeRef.current) {
+      resizeObserver.observe(nodeRef.current);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [ifConditions, hasElse, data.label]);
 
   return (
     <div
-      className={`px-4 py-3 shadow-lg rounded-lg bg-white border-2 min-w-[200px] max-w-[280px] transition-all group ${
+      ref={nodeRef}
+      className={`px-4 py-3 pr-0 shadow-lg rounded-lg bg-white border-2 min-w-[200px] max-w-[280px] transition-all group relative ${
         selected ? 'border-yellow-600 ring-2 ring-yellow-200' : 'border-yellow-500'
       }`}
     >
@@ -52,7 +84,7 @@ export function ConditionNode(props: NodeProps<NodeData>) {
             />
           </svg>
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 pr-4">
           <div className="font-semibold text-sm text-gray-900 mb-1.5">
             {data.label || 'Condição'}
           </div>
@@ -62,16 +94,30 @@ export function ConditionNode(props: NodeProps<NodeData>) {
               {ifConditions.map((condition, index) => (
                 <div
                   key={condition.id}
-                  className="px-2 py-1 bg-yellow-50 border border-yellow-200 rounded text-xs"
+                  ref={(el) => {
+                    if (el) {
+                      conditionRefs.current.set(condition.id, el);
+                    } else {
+                      conditionRefs.current.delete(condition.id);
+                    }
+                  }}
+                  className="relative -mr-4"
                 >
-                  <div className="font-medium text-yellow-900">
-                    SE: {condition.value || '(vazio)'}
+                  <div className="px-2 py-1 bg-yellow-50 border border-yellow-200 rounded-l text-xs border-r-0">
+                    <div className="font-medium text-yellow-900">
+                      SE: {condition.value || '(vazio)'}
+                    </div>
                   </div>
                 </div>
               ))}
               {hasElse && (
-                <div className="px-2 py-1 bg-gray-50 border border-gray-200 rounded text-xs">
-                  <div className="font-medium text-gray-900">SENÃO</div>
+                <div
+                  ref={elseRef}
+                  className="relative -mr-4"
+                >
+                  <div className="px-2 py-1 bg-gray-50 border border-gray-200 rounded-l text-xs border-r-0">
+                    <div className="font-medium text-gray-900">SENÃO</div>
+                  </div>
                 </div>
               )}
             </div>
@@ -84,21 +130,32 @@ export function ConditionNode(props: NodeProps<NodeData>) {
       </div>
 
       {/* Handles de saída (source) - um para cada condição SE e um para SENÃO */}
-      {ifConditions.map((condition, index) => (
-        <CustomHandle
-          key={condition.id}
-          type="source"
-          position={Position.Right}
-          id={`if-${condition.id}`}
-          style={{ top: calculateHandlePosition(index, ifConditions.length, hasElse) }}
-        />
-      ))}
-      {hasElse && (
+      {ifConditions.map((condition) => {
+        const position = handlePositions.get(condition.id);
+        if (!position) return null;
+        
+        return (
+          <CustomHandle
+            key={condition.id}
+            type="source"
+            position={Position.Right}
+            id={`if-${condition.id}`}
+            style={{
+              top: position,
+              right: 0,
+            }}
+          />
+        );
+      })}
+      {hasElse && handlePositions.get('else') && (
         <CustomHandle
           type="source"
           position={Position.Right}
           id="else"
-          style={{ top: elsePosition() }}
+          style={{
+            top: handlePositions.get('else')!,
+            right: 0,
+          }}
         />
       )}
     </div>

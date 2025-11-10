@@ -39,7 +39,10 @@ export function OpenMessageNode(props: NodeProps<NodeData>) {
             {data.label || 'Mensagem aberta'}
           </div>
           {data.content && (
-            <div className="text-xs text-gray-600 line-clamp-2">{data.content}</div>
+            <div 
+              className="text-xs text-gray-600 line-clamp-2"
+              dangerouslySetInnerHTML={{ __html: data.content }}
+            />
           )}
         </div>
       </div>
